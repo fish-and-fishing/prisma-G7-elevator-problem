@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Mover's Dilemma</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes slideInFromBottom {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes zoomIn95 {
+        from {
+          opacity: 0;
+          transform: scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .animate-in {
+        animation-duration: 300ms;
+        animation-fill-mode: both;
+      }
+      .fade-in {
+        animation-name: fadeIn;
+      }
+      .slide-in-from-bottom-4 {
+        animation-name: slideInFromBottom;
+      }
+      .zoom-in-95 {
+        animation-name: zoomIn95;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script>
+      window.react = React;
+    </script>
+    <script src="https://unpkg.com/lucide-react@0.436.0/dist/umd/lucide-react.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+      const { ChevronRight, ChevronLeft, Calculator, AlertCircle, CheckCircle2, Info } = LucideReact;
+
+      const App = () => {
+        const [step, setStep] = useState(0);
+        const [showNumbers, setShowNumbers] = useState(false);
+        const [userInput, setUserInput] = useState("");
+        const [solved, setSolved] = useState(false);
+        const [boxes, setBoxes] = useState(0);
+        const [extensionLargeBoxes, setExtensionLargeBoxes] = useState(0);
+        const [extensionSmallBoxes, setExtensionSmallBoxes] = useState(0);
+        const [showExtensionHelp, setShowExtensionHelp] = useState(false);
+        const [showExtensionMoreHelp, setShowExtensionMoreHelp] = useState(false);
+        const [showHelp, setShowHelp] = useState(false);
+        const [showMoreHelp, setShowMoreHelp] = useState(false);
+        const [reveals, setReveals] = useState([false, false, false, false]);
+        const [showStep2Help, setShowStep2Help] = useState(false);
+        const [showStep2MoreHelp, setShowStep2MoreHelp] = useState(false);
+        const [showStep2Answer, setShowStep2Answer] = useState(false);
+        const [showStep4Help, setShowStep4Help] = useState(false);
+        const [step2Meaning, setStep2Meaning] = useState("");
+
+        const boxWeight = 48;
+        const smallBoxWeight = 16;
+        const moverWeight = 185;
+        const capacity = 2000;
+        const maxBoxes = Math.floor((capacity - moverWeight) / boxWeight);
+        const maxSmallBoxes = Math.floor((capacity - moverWeight) / smallBoxWeight);
+        const extensionTotalLoad =
+          moverWeight + extensionLargeBoxes * boxWeight + extensionSmallBoxes * smallBoxWeight;
+        const extensionMaxSmallGivenLarge = Math.max(
+          0,
+          Math.floor((capacity - moverWeight - extensionLargeBoxes * boxWeight) / smallBoxWeight)
+        );
+
+        const stepOrder = [0, 1, 2, 4, 5];
+        const nextStep = () =>
+          setStep((s) => {
+            const idx = stepOrder.indexOf(s);
+            if (idx === -1) return s;
+            return stepOrder[Math.min(idx + 1, stepOrder.length - 1)];
+          });
+        const prevStep = () =>
+          setStep((s) => {
+            const idx = stepOrder.indexOf(s);
+            if (idx === -1) return s;
+            return stepOrder[Math.max(idx - 1, 0)];
+          });
+
+        const ProgressDots = () => (
+          <div className="flex justify-center gap-2 mb-6">
+            {stepOrder.map((stepId) => (
+              <div
+                key={stepId}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  step === stepId ? "w-8 bg-blue-600" : "w-2 bg-gray-300"
+                }`}
+              />
+            ))}
+          </div>
+        );
+
+        return (
+          <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-800">
+            <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
+              {/* Header */}
+              <div className="bg-blue-600 p-6 text-white">
+                <h1 className="text-2xl font-bold flex items-center gap-2">
+                  <Calculator className="w-6 h-6" />
+                  The Mover's Dilemma
+                </h1>
+                <p className="text-blue-100 mt-1">Modeling real-world constraints with inequalities.</p>
+              </div>
+
+              <div className="p-6 md:p-10">
+                <ProgressDots />
+
+                {/* STEP 0: The Hook */}
+                {step === 0 && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
+                    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow">
+                      <img src="elevator.png" alt="Mover loading boxes onto an elevator with a capacity limit" className="w-full h-auto" />
+                      <div className="p-3 text-sm text-slate-600">
+                        The Scenario: Load boxes and go up without exceeding the elevator’s capacity.
+                      </div>
+                    </div>
+                    <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                      <p className="text-lg italic text-slate-700">
+                        "A mover is loading an elevator with identical boxes. He wants to take all the boxes up the
+                        elevator at once, but is worried about overloading the elevator."
+                      </p>
+                    </div>
+                    <div className="space-y-4">
+                      <h3 className="text-xl font-semibold text-blue-900">Step 1: What's Missing?</h3>
+                      <p>
+                        Before we can do any math, we need facts. If you were the mover, what information would you
+                        need to find out to avoid a disaster?
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {["Weight of one box", "Weight of the mover", "Maximum weight limit"].map(
+                          (item, i) => (
+                            <button
+                              key={i}
+                              onClick={() => {
+                                const next = [...reveals];
+                                next[i] = true;
+                                setReveals(next);
+                                if (next.slice(0, 3).every(Boolean)) setShowNumbers(true);
+                              }}
+                              className="text-left p-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 transition-colors flex items-center gap-3 group"
+                            >
+                              <div className="w-2 h-2 rounded-full bg-blue-400 group-hover:scale-150 transition-transform"></div>
+                              {reveals[i] ? item : "Click to reveal"}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    {showNumbers && (
+                      <div className="mt-8 p-6 bg-emerald-50 border border-emerald-200 rounded-xl animate-in zoom-in-95">
+                        <h4 className="font-bold text-emerald-800 mb-2 flex items-center gap-2">
+                          <CheckCircle2 className="w-5 h-5" /> Data Collected!
+                        </h4>
+                        <ul className="space-y-2 text-emerald-900">
+                          <li>
+                            📦 Box Weight: <strong>48 lbs</strong>
+                          </li>
+                          <li>
+                            👤 Mover Weight: <strong>185 lbs</strong>
+                          </li>
+                          <li>
+                            ⚖️ Elevator Capacity: <strong>2,000 lbs</strong>
+                          </li>
+                        </ul>
+                        <button
+                          onClick={nextStep}
+                          className="mt-4 w-full bg-emerald-600 text-white py-3 rounded-lg font-bold hover:bg-emerald-700 transition-colors flex justify-center items-center gap-2"
+                        >
+                          Start Solving <ChevronRight className="w-5 h-5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* STEP 1: Setting up the Inequality */}
+                {step === 1 && (
+                  <div className="space-y-6 animate-in fade-in">
+                    <div className="max-w-3xl mx-auto grid grid-cols-3 gap-4">
+                      <div className="bg-white p-3 rounded-lg shadow border border-slate-200 text-center">
+                        <div className="text-[10px] text-slate-400">Box</div>
+                        <div className="font-bold text-blue-600">48 lbs</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow border border-slate-200 text-center">
+                        <div className="text-[10px] text-slate-400">Mover</div>
+                        <div className="font-bold text-blue-600">185 lbs</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow border border-slate-200 text-center">
+                        <div className="text-[10px] text-slate-400">Limit</div>
+                        <div className="font-bold text-blue-600">2,000 lbs</div>
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-2xl shadow border border-slate-200 p-6">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xl font-bold text-slate-900">Interactive Simulator</h3>
+                      </div>
+                      <div className="mt-4 bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                        <p className="text-sm text-slate-700 font-medium">
+                          <strong>Instruction:</strong> Experiment with the Interactive Simulator and observe the Elevator Load Gauge. 
+                        </p>
+                      </div>
+                      <div className="mt-6 grid md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="text-sm font-medium text-slate-700">Number of boxes</label>
+                          <div className="flex items-center gap-3 mt-2">
+                            <input
+                              type="range"
+                              min="0"
+                              max="50"
+                              step="1"
+                              value={boxes}
+                              onChange={(e) => setBoxes(Number(e.target.value))}
+                              className="w-full accent-blue-600"
+                            />
+                            <div className="w-16 text-center bg-slate-100 rounded px-2 py-1 font-mono">{boxes}</div>
+                          </div>
+                          <div className="mt-4 text-sm text-slate-600">
+                            <div>Load from boxes: <span className="font-semibold">{boxes * boxWeight} lbs</span></div>
+                            <div>Mover weight: <span className="font-semibold">{moverWeight} lbs</span></div>
+                            <div className="mt-1">Total load: <span className={`font-bold ${moverWeight + boxes * boxWeight > capacity ? 'text-red-600' : 'text-emerald-700'}`}>{moverWeight + boxes * boxWeight} lbs</span></div>
+                            <div>Capacity: <span className="font-semibold">{capacity} lbs</span></div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-sm font-medium text-slate-700">Elevator Load Gauge</div>
+                          <div className="mt-2 bg-slate-100 rounded-lg p-3 shadow-inner">
+                            <div className="h-4 w-full bg-slate-200 rounded overflow-hidden">
+                              <div
+                                className={`h-full rounded ${
+                                  (moverWeight + boxes * boxWeight) > capacity
+                                    ? 'bg-red-500'
+                                    : (moverWeight + boxes * boxWeight) / capacity >= 0.9
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${Math.min(((moverWeight + boxes * boxWeight) / capacity) * 100, 130)}%` }}
+                              />
+                            </div>
+                            <div className="mt-2 flex justify-between text-xs text-slate-500">
+                              <span>0%</span>
+                              <span>50%</span>
+                              <span>100%</span>
+                            </div>
+                            <div className="mt-3">
+                              {(moverWeight + boxes * boxWeight) > capacity ? (
+                                <div className="flex items-center gap-2 text-red-700 font-semibold">
+                                  <AlertCircle className="w-4 h-4" />
+                                  Over limit by {moverWeight + boxes * boxWeight - capacity} lbs
+                                </div>
+                              ) : (moverWeight + boxes * boxWeight) / capacity >= 0.9 ? (
+                                <div className="flex items-center gap-2 text-amber-700 font-semibold">
+                                  <AlertCircle className="w-4 h-4" />
+                                  Near capacity — consider fewer boxes
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2 text-emerald-700 font-semibold">
+                                  <CheckCircle2 className="w-4 h-4" />
+                                  Within safe limit
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm">
+                            <div className="font-mono">
+                              185 + 48·{boxes} ≤ 2000 {moverWeight + boxes * boxWeight <= capacity ? (
+                                <span className="text-emerald-700 font-semibold">✓ true</span>
+                              ) : (
+                                <span className="text-red-600 font-semibold">✗ false</span>
+                              )}
+                            </div>
+                            <div className="mt-2 text-slate-600">What is the largest whole number that keeps it true?</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <h3 className="text-xl font-semibold">Write the Inequality</h3>
+                    <p>
+                      We need a mathematical sentence that says:
+                      <span className="block mt-2 font-medium text-blue-700">
+                        The Mover's weight plus the weight of all the boxes must be less than or equal to the limit.
+                      </span>
+                    </p>
+                    <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg mt-4">
+                      <p className="text-sm text-slate-700 font-medium">
+                        <strong>Instruction:</strong> Next, write the corresponding inequality on your whiteboard or paper and compare it with your teammates. If your group gets stuck, press the 'Need Help' button.
+                      </p>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => {
+                          setShowHelp(true);
+                          setShowMoreHelp(false);
+                        }}
+                        className="px-4 py-2 rounded bg-slate-800 text-white font-bold hover:bg-black"
+                      >
+                        Need Help?
+                      </button>
+                    </div>
+
+                    
+
+                    {showHelp && (
+                      <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                        <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                          <Info className="w-4 h-4" /> Hint Question:
+                        </h4>
+                        <p className="text-amber-900 italic">
+                          "If x represents the number of boxes, how would you write an expression for the total weight of all boxes?"
+                        </p>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            onClick={() => setShowMoreHelp(true)}
+                            className="px-4 py-2 rounded bg-amber-700 text-white font-bold hover:bg-amber-800"
+                          >
+                            Need more help
+                          </button>
+                        </div>
+                        {showMoreHelp && (
+                          <div className="mt-3 text-amber-900 italic">
+                            "Each box weighs 48 lbs. If there are x boxes, what does 48x represent?"
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex justify-between mt-8">
+                      <button onClick={prevStep} className="flex items-center text-slate-500 hover:text-slate-800">
+                        <ChevronLeft /> Back
+                      </button>
+                      <button
+                        onClick={nextStep}
+                        className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700"
+                      >
+                        Next Step
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 2: Solving Step A */}
+                {step === 2 && (
+                  <div className="space-y-6 animate-in fade-in">
+                    <h3 className="text-xl font-semibold">Solving the inequality</h3>
+                    
+                    <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                      <p className="text-sm text-slate-700 font-medium">
+                        <strong>Instruction:</strong> Try solving the inequality on your own first! When you're ready to check your work, click 'Show me the answer of the inequality.' If you get stuck along the way, just click 'Need Help?'.
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
+                      <div className="text-slate-700 font-semibold">Now we have successfully created an inequality:</div>
+                      <div className="mt-2 font-mono text-xl text-center">185 + 48x ≤ 2000</div>
+                      <div className="mt-2 text-sm text-slate-600 text-center">
+                        First, we need to account for the mover. If he's always on the elevator, how much weight is "left over" for the boxes?
+                      </div>
+                    </div>
+                    
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => {
+                          setShowStep2Help(true);
+                          setShowStep2MoreHelp(false);
+                        }}
+                        className="px-4 py-2 rounded bg-slate-800 text-white font-bold hover:bg-black"
+                      >
+                        Need Help?
+                      </button>
+                    </div>
+
+                    {showStep2Help && (
+                      <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                        <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                          <Info className="w-4 h-4" /> Hint Question:
+                        </h4>
+                        <p className="text-amber-900 italic text-sm md:text-base">
+                          "If we subtract 185 from one side to 'cancel' it out, what must we do to the 2,000 on the other
+                          side to keep the inequality balanced?"
+                        </p>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            onClick={() => setShowStep2MoreHelp(true)}
+                            className="px-4 py-2 rounded bg-amber-700 text-white font-bold hover:bg-amber-800"
+                          >
+                            Need more help
+                          </button>
+                        </div>
+                        {showStep2MoreHelp && (
+                          <div className="mt-3 space-y-3">
+                            <div className="bg-white/70 border border-amber-200 rounded-lg p-3">
+                              <div className="font-semibold text-amber-900">Subtract 185 from both sides</div>
+                              <div className="mt-2 grid gap-2 text-amber-900">
+                                <div className="font-mono text-center">185 + 48x ≤ 2000</div>
+                                <div className="font-mono text-center">−185&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;−185</div>
+                                <div className="font-mono text-center">48x ≤ 1815</div>
+                              </div>
+                            </div>
+                            <div className="text-amber-900 italic text-sm md:text-base">
+                              "Subtracting the same number from both sides keeps the inequality true."
+                            </div>
+                            <div className="text-amber-900 text-sm md:text-base">
+                              This new inequality, <span className="font-mono">48x ≤ 1815</span>, means: the total weight of all the boxes (48 lbs times the number of boxes) must be no more than 1,815 lbs, because 185 lbs is already used by the mover.
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => setShowStep2Answer((v) => !v)}
+                        className="px-4 py-2 rounded bg-emerald-700 text-white font-bold hover:bg-emerald-800"
+                      >
+                        Show me the answer of the inequality
+                      </button>
+                    </div>
+
+                    {showStep2Answer && (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 space-y-4">
+                        <div className="font-bold text-emerald-900">Answer</div>
+                        <div className="grid gap-2">
+                          <div className="font-mono text-center text-emerald-900">48x ≤ 1815</div>
+                          <div className="font-mono text-center text-emerald-900">x ≤ 37.8125</div>
+                        </div>
+                        <div className="text-slate-800 font-semibold">Share your solution with your team and discuss what this answer actually means in the context of the problem.</div>
+
+                      </div>
+                    )}
+
+                    <div className="flex justify-between mt-8">
+                      <button onClick={prevStep} className="flex items-center text-slate-500 hover:text-slate-800">
+                        <ChevronLeft /> Back
+                      </button>
+                      <button
+                        onClick={nextStep}
+                        className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700"
+                      >
+                        Next Step
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 4: Number Line */}
+                {step === 4 && (
+                  <div className="space-y-8 animate-in fade-in">
+                    <h3 className="text-xl font-semibold">Graphing the Solution</h3>
+                    
+                    <div className="flex justify-center my-8">
+                      <img src="image.png" alt="Empty number line" className="w-full max-w-2xl" />
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => setShowStep4Help(true)}
+                        className="px-4 py-2 rounded bg-slate-800 text-white font-bold hover:bg-black"
+                      >
+                        Need Help?
+                      </button>
+                    </div>
+
+                    {showStep4Help && (
+                      <div className="grid gap-4">
+                        <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                          <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                            <Info className="w-4 h-4" /> Key Idea
+                          </h4>
+                          <p className="text-amber-900">
+                            Inequalities on a number line show all the values that satisfy an inequality. A closed circle means the value is included (≤ or ≥). An open circle means the value is not included (&lt; or &gt;).
+                          </p>
+                        </div>
+                        <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                          <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                            <Info className="w-4 h-4" /> Which Way to Shade?
+                          </h4>
+                          <p className="text-amber-900 mb-4">
+                            If the inequality is “less than” (&lt; or ≤), shade to the left. If it’s “greater than” (&gt; or ≥), shade to the right. Use a closed circle for ≤ or ≥, open circle for &lt; or &gt;.
+                          </p>
+                          <div className="flex justify-center mt-3 bg-white p-2 rounded border border-amber-100">
+                            <img src="example of graph.png" alt="Examples of inequalities graphed on number lines" className="w-full max-w-sm rounded" />
+                          </div>
+                        </div>
+                        <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                          <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                            <Info className="w-4 h-4" /> Elevator Context
+                          </h4>
+                          <p className="text-amber-900">
+                            Can box counts be negative? 
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between mt-8">
+                      <button onClick={prevStep} className="flex items-center text-slate-500 hover:text-slate-800">
+                        <ChevronLeft /> Back
+                      </button>
+                      <button
+                        onClick={nextStep}
+                        className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700"
+                      >
+                        Finish
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 5: Conclusion */}
+                {step === 5 && (
+                  <div className="space-y-6 animate-in zoom-in-95">
+                    <div className="bg-blue-50 p-8 rounded-2xl border-2 border-blue-200 text-center">
+                      <div className="w-20 h-20 bg-blue-600 rounded-full flex items-center justify-center text-white mx-auto mb-4 shadow-lg">
+                        <CheckCircle2 className="w-12 h-12" />
+                      </div>
+                      <h3 className="text-2xl font-bold text-blue-900 mb-2">Extension Question</h3>
+                      <p className="text-slate-700 text-lg">
+                        New situation: the mover has <strong>two types of boxes</strong>. A large box weighs <strong>48 lbs</strong> and a small box weighs <strong>16 lbs</strong>. The mover (185 lbs) still rides with the boxes, and the elevator limit is 2,000 lbs. What different combinations of large and small boxes can be loaded <strong>at the same time</strong> without exceeding the limit?
+                      </p>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => {
+                          setShowExtensionHelp(true);
+                          setShowExtensionMoreHelp(false);
+                        }}
+                        className="px-4 py-2 rounded bg-slate-800 text-white font-bold hover:bg-black"
+                      >
+                        Need Help?
+                      </button>
+                    </div>
+
+                    {showExtensionHelp && (
+                      <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                        <h4 className="font-bold text-amber-800 flex items-center gap-2 mb-2">
+                          <Info className="w-4 h-4" /> Hint Questions:
+                        </h4>
+                        <div className="text-amber-900 italic space-y-2">
+                          <div>
+                            1) If x is the number of 48-lb boxes and y is the number of 16-lb boxes, what expression
+                            represents the total weight of the boxes?
+                          </div>
+                          <div>
+                            2) Add the mover (185 lbs). What inequality keeps the total at or under 2,000 lbs?
+                          </div>
+                        </div>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            onClick={() => setShowExtensionMoreHelp(true)}
+                            className="px-4 py-2 rounded bg-amber-700 text-white font-bold hover:bg-amber-800"
+                          >
+                            Need more help
+                          </button>
+                        </div>
+                        {showExtensionMoreHelp && (
+                          <div className="mt-3 text-amber-900 italic space-y-2">
+                            <div className="font-mono not-italic">185 + 48x + 16y ≤ 2000</div>
+                            <div>
+                              Try to list at least 5 different (x, y) pairs that make the inequality true. Then try to
+                              find a pair that gives the largest total number of boxes (x + y).
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="bg-white rounded-2xl shadow border border-slate-200 p-6">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xl font-bold text-slate-900">Combination Simulator</h3>
+                      </div>
+                      <div className="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm">
+                        <div className="font-mono">
+                          185 + 48·x + 16·y ≤ 2000
+                        </div>
+                        <div className="mt-2 text-slate-600">
+                          For your current x value, the largest possible y is <span className="font-semibold">{extensionMaxSmallGivenLarge}</span>.
+                        </div>
+                      </div>
+
+                      <div className="mt-6 grid md:grid-cols-2 gap-6">
+                        <div className="space-y-5">
+                          <div>
+                            <label className="text-sm font-medium text-slate-700">Large boxes (48 lbs) — x</label>
+                            <div className="flex items-center gap-3 mt-2">
+                              <input
+                                type="range"
+                                min="0"
+                                max={maxBoxes}
+                                step="1"
+                                value={extensionLargeBoxes}
+                                onChange={(e) => {
+                                  const nextLarge = Number(e.target.value);
+                                  setExtensionLargeBoxes(nextLarge);
+                                  setExtensionSmallBoxes((currentSmall) =>
+                                    Math.min(
+                                      currentSmall,
+                                      Math.max(
+                                        0,
+                                        Math.floor((capacity - moverWeight - nextLarge * boxWeight) / smallBoxWeight)
+                                      )
+                                    )
+                                  );
+                                }}
+                                className="w-full accent-blue-600"
+                              />
+                              <div className="w-16 text-center bg-slate-100 rounded px-2 py-1 font-mono">
+                                {extensionLargeBoxes}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="text-sm font-medium text-slate-700">Small boxes (16 lbs) — y</label>
+                            <div className="flex items-center gap-3 mt-2">
+                              <input
+                                type="range"
+                                min="0"
+                                max={extensionMaxSmallGivenLarge}
+                                step="1"
+                                value={extensionSmallBoxes}
+                                onChange={(e) => setExtensionSmallBoxes(Number(e.target.value))}
+                                className="w-full accent-blue-600"
+                              />
+                              <div className="w-16 text-center bg-slate-100 rounded px-2 py-1 font-mono">
+                                {extensionSmallBoxes}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="text-sm text-slate-600">
+                            <div>Load from large boxes: <span className="font-semibold">{extensionLargeBoxes * boxWeight} lbs</span></div>
+                            <div>Load from small boxes: <span className="font-semibold">{extensionSmallBoxes * smallBoxWeight} lbs</span></div>
+                            <div>Mover weight: <span className="font-semibold">{moverWeight} lbs</span></div>
+                            <div className="mt-1">
+                              Total load:{" "}
+                              <span
+                                className={`font-bold ${
+                                  extensionTotalLoad > capacity ? "text-red-600" : "text-emerald-700"
+                                }`}
+                              >
+                                {extensionTotalLoad} lbs
+                              </span>
+                            </div>
+                            <div>Capacity: <span className="font-semibold">{capacity} lbs</span></div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-sm font-medium text-slate-700">Elevator Load Gauge</div>
+                          <div className="mt-2 bg-slate-100 rounded-lg p-3 shadow-inner">
+                            <div className="h-4 w-full bg-slate-200 rounded overflow-hidden">
+                              <div
+                                className={`h-full rounded ${
+                                  extensionTotalLoad > capacity
+                                    ? "bg-red-500"
+                                    : extensionTotalLoad / capacity >= 0.9
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                                }`}
+                                style={{ width: `${Math.min((extensionTotalLoad / capacity) * 100, 130)}%` }}
+                              />
+                            </div>
+                            <div className="mt-2 flex justify-between text-xs text-slate-500">
+                              <span>0%</span>
+                              <span>50%</span>
+                              <span>100%</span>
+                            </div>
+                            <div className="mt-3">
+                              {extensionTotalLoad > capacity ? (
+                                <div className="flex items-center gap-2 text-red-700 font-semibold">
+                                  <AlertCircle className="w-4 h-4" />
+                                  Over limit by {extensionTotalLoad - capacity} lbs
+                                </div>
+                              ) : extensionTotalLoad / capacity >= 0.9 ? (
+                                <div className="flex items-center gap-2 text-amber-700 font-semibold">
+                                  <AlertCircle className="w-4 h-4" />
+                                  Near capacity — try a different combination
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2 text-emerald-700 font-semibold">
+                                  <CheckCircle2 className="w-4 h-4" />
+                                  Within safe limit
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm">
+                            <div className="font-mono">
+                              185 + 48·{extensionLargeBoxes} + 16·{extensionSmallBoxes} ≤ 2000{" "}
+                              {extensionTotalLoad <= capacity ? (
+                                <span className="text-emerald-700 font-semibold">✓ true</span>
+                              ) : (
+                                <span className="text-red-600 font-semibold">✗ false</span>
+                              )}
+                            </div>
+                            <div className="mt-2 text-slate-600">
+                              Try to make a list of different (x, y) pairs that keep it true.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-center mt-8">
+                      <button
+                        onClick={() => {
+                          setStep(0);
+                          setShowNumbers(false);
+                          setReveals([false, false, false, false]);
+                          setBoxes(0);
+                          setExtensionLargeBoxes(0);
+                          setExtensionSmallBoxes(0);
+                          setShowExtensionHelp(false);
+                          setShowExtensionMoreHelp(false);
+                          setShowHelp(false);
+                          setShowMoreHelp(false);
+                          setShowStep2Help(false);
+                          setShowStep2MoreHelp(false);
+                          setShowStep2Answer(false);
+                          setStep2Meaning("");
+                        }}
+                        className="bg-slate-800 text-white px-8 py-3 rounded-full font-bold hover:bg-black transition-all transform hover:scale-105"
+                      >
+                        Congratulation! Ready for more challenges?
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer / Status Bar */}
+              <div className="bg-slate-50 border-t border-slate-200 p-4 flex justify-between items-center text-xs text-slate-500 uppercase tracking-widest font-bold">
+                <span>Module: Linear Inequalities</span>
+                <span>Topic: Modeling Constraints</span>
+              </div>
+            </div>
+
+            {/* Small UI moved into Step 1 */}
+
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
